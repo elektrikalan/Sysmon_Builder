@@ -1,0 +1,275 @@
+[
+    {
+        "name": "LSASS Koruması",
+        "description": "LSASS prosesine erişim izleme — Credential Dumping tespiti (T1003)",
+        "mitre": "T1003",
+        "rules": {
+            "10": {
+                "enabled": true,
+                "onmatch": "include",
+                "groupRelation": "or",
+                "rules": [
+                    {
+                        "field": "TargetImage",
+                        "condition": "is",
+                        "value": "C:\\Windows\\System32\\lsass.exe"
+                    }
+                ]
+            }
+        }
+    },
+    {
+        "name": "Lateral Movement",
+        "description": "Ağ üzerinde yanal hareket tespiti — SMB/RDP/WinRM (T1021)",
+        "mitre": "T1021",
+        "rules": {
+            "3": {
+                "enabled": true,
+                "onmatch": "include",
+                "groupRelation": "or",
+                "rules": [
+                    {
+                        "field": "DestinationPort",
+                        "condition": "is",
+                        "value": "445"
+                    },
+                    {
+                        "field": "DestinationPort",
+                        "condition": "is",
+                        "value": "3389"
+                    },
+                    {
+                        "field": "DestinationPort",
+                        "condition": "is",
+                        "value": "5985"
+                    },
+                    {
+                        "field": "DestinationPort",
+                        "condition": "is",
+                        "value": "5986"
+                    }
+                ]
+            }
+        }
+    },
+    {
+        "name": "Mimikatz Tespiti",
+        "description": "Mimikatz araç kullanımını tespit eder — Credential Access (T1003)",
+        "mitre": "T1003",
+        "rules": {
+            "1": {
+                "enabled": true,
+                "onmatch": "include",
+                "groupRelation": "or",
+                "rules": [
+                    {
+                        "field": "CommandLine",
+                        "condition": "contains",
+                        "value": "mimikatz"
+                    },
+                    {
+                        "field": "CommandLine",
+                        "condition": "contains",
+                        "value": "sekurlsa"
+                    },
+                    {
+                        "field": "OriginalFileName",
+                        "condition": "is",
+                        "value": "mimikatz.exe"
+                    },
+                    {
+                        "field": "Image",
+                        "condition": "contains",
+                        "value": "mimikatz"
+                    }
+                ]
+            }
+        }
+    },
+    {
+        "name": "WMI Persistence",
+        "description": "WMI ile kalıcılık elde etme girişimleri — Persistence (T1546.003)",
+        "mitre": "T1546.003",
+        "rules": {
+            "19": {
+                "enabled": true,
+                "onmatch": "include",
+                "groupRelation": "or",
+                "rules": [
+                    {
+                        "field": "EventType",
+                        "condition": "is",
+                        "value": "WmiFilterEvent"
+                    }
+                ]
+            },
+            "20": {
+                "enabled": true,
+                "onmatch": "include",
+                "groupRelation": "or",
+                "rules": [
+                    {
+                        "field": "EventType",
+                        "condition": "is",
+                        "value": "WmiConsumerEvent"
+                    }
+                ]
+            },
+            "21": {
+                "enabled": true,
+                "onmatch": "include",
+                "groupRelation": "or",
+                "rules": [
+                    {
+                        "field": "EventType",
+                        "condition": "is",
+                        "value": "WmiBindingEvent"
+                    }
+                ]
+            }
+        }
+    },
+    {
+        "name": "DNS Exfiltration",
+        "description": "Şüpheli DNS sorguları — Command & Control (T1071.004)",
+        "mitre": "T1071.004",
+        "rules": {
+            "22": {
+                "enabled": true,
+                "onmatch": "include",
+                "groupRelation": "or",
+                "rules": [
+                    {
+                        "field": "QueryName",
+                        "condition": "end with",
+                        "value": ".onion"
+                    },
+                    {
+                        "field": "QueryName",
+                        "condition": "end with",
+                        "value": ".bit"
+                    },
+                    {
+                        "field": "QueryName",
+                        "condition": "contains",
+                        "value": "pastebin.com"
+                    },
+                    {
+                        "field": "QueryName",
+                        "condition": "contains",
+                        "value": "raw.githubusercontent.com"
+                    }
+                ]
+            }
+        }
+    },
+    {
+        "name": "Process Injection",
+        "description": "Uzak thread oluşturma ile process injection tespiti (T1055)",
+        "mitre": "T1055",
+        "rules": {
+            "8": {
+                "enabled": true,
+                "onmatch": "include",
+                "groupRelation": "or",
+                "rules": [
+                    {
+                        "field": "TargetImage",
+                        "condition": "is",
+                        "value": "C:\\Windows\\System32\\lsass.exe"
+                    },
+                    {
+                        "field": "SourceImage",
+                        "condition": "contains",
+                        "value": "powershell"
+                    },
+                    {
+                        "field": "SourceImage",
+                        "condition": "contains",
+                        "value": "cmd.exe"
+                    }
+                ]
+            }
+        }
+    },
+    {
+        "name": "Gürültü Azaltma (Noise Reduction)",
+        "description": "Yaygın güvenilir uygulamaları hariç tutar — log hacmini azaltır",
+        "mitre": "N/A",
+        "rules": {
+            "1": {
+                "enabled": true,
+                "onmatch": "exclude",
+                "groupRelation": "or",
+                "rules": [
+                    {
+                        "field": "Image",
+                        "condition": "is",
+                        "value": "C:\\Windows\\System32\\svchost.exe"
+                    },
+                    {
+                        "field": "Image",
+                        "condition": "is",
+                        "value": "C:\\Windows\\System32\\wbem\\WmiPrvSE.exe"
+                    },
+                    {
+                        "field": "Image",
+                        "condition": "is",
+                        "value": "C:\\Windows\\System32\\SearchIndexer.exe"
+                    },
+                    {
+                        "field": "ParentImage",
+                        "condition": "is",
+                        "value": "C:\\Windows\\System32\\services.exe"
+                    }
+                ]
+            },
+            "3": {
+                "enabled": true,
+                "onmatch": "exclude",
+                "groupRelation": "or",
+                "rules": [
+                    {
+                        "field": "Image",
+                        "condition": "is",
+                        "value": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+                    },
+                    {
+                        "field": "Image",
+                        "condition": "is",
+                        "value": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"
+                    },
+                    {
+                        "field": "DestinationPort",
+                        "condition": "is",
+                        "value": "80"
+                    },
+                    {
+                        "field": "DestinationPort",
+                        "condition": "is",
+                        "value": "443"
+                    }
+                ]
+            }
+        }
+    },
+    {
+        "name": "Updated Test Preset",
+        "description": "Browser test",
+        "mitre": "T1234",
+        "rules": {
+            "1": {
+                "enabled": true,
+                "onmatch": "exclude",
+                "groupRelation": "or",
+                "rules": [
+                    {
+                        "field": "Image",
+                        "condition": "contains",
+                        "value": "malware.exe"
+                    }
+                ]
+            }
+        }
+    }
+]

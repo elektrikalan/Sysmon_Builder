@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="description" content="Sysmon XML konfigürasyon dosyası oluşturma aracı — Blue Team Tooling"/>
+<title>Sysmon Config Builder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<link rel="icon" type="image/x-icon" href="/static/img/favicon.ico"/>
+<link rel="stylesheet" href="/static/css/style.css"/>
+</head>
+<body>
+
+<!-- Header -->
+<div id="header">
+  <div class="logo">
+    <img src="/static/img/logo_dark.png" alt="Logo" class="logo-img logo-dark-only">
+    <img src="/static/img/logo_light.png" alt="Logo" class="logo-img logo-light-only">
+    
+    <div class="logo-text-center">
+      <div class="logo-title">SYSMON CONFIG BUILDER</div>
+      <div class="logo-sub">BLUE TEAM TOOLING · XML GENERATOR</div>
+    </div>
+
+    <img src="/static/img/logo_dark.png" alt="Logo" class="logo-img logo-dark-only">
+    <img src="/static/img/logo_light.png" alt="Logo" class="logo-img logo-light-only">
+  </div>
+  <div class="header-right">
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-val" id="stat-active" style="color:var(--green)">0/0</div>
+        <div class="stat-lbl">AKTİF OLAY</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="stat-rules" style="color:var(--accent)">0</div>
+        <div class="stat-lbl">KURAL</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="stat-hash" style="color:var(--orange)">3</div>
+        <div class="stat-lbl">HASH ALG.</div>
+      </div>
+    </div>
+    <button class="theme-toggle" id="theme-toggle" title="Tema Değiştir">
+      <span id="theme-icon">🌙</span>
+    </button>
+  </div>
+</div>
+
+<!-- Tabs -->
+<div id="tabs">
+  <button class="tab-btn active" data-tab="events">📋 OLAYLAR</button>
+  <button class="tab-btn" data-tab="global">⚙ GLOBAL AYARLAR</button>
+  <button class="tab-btn" data-tab="presets">🎯 PRESET KURALLAR</button>
+  <button class="tab-btn" data-tab="logs">📊 LOGLAR</button>
+  <button class="tab-btn" data-tab="output">📄 XML ÇIKTI</button>
+  <div class="tab-spacer"></div>
+  <div class="io-btns">
+    <button class="btn btn-ghost" id="import-xml-btn" title="XML Config Yükle" style="color:var(--accent)">📥 XML Yükle</button>
+    <button class="btn btn-ghost" id="current-config-btn" title="Aktif Sysmon Config Çek" style="color:var(--accent2)">📡 Mevcut Config</button>
+    <div style="width:1px;background:var(--border);margin:0 4px"></div>
+    <button class="btn btn-ghost" id="import-btn" title="Ctrl+I">📥 JSON Yükle</button>
+    <button class="btn btn-ghost" id="export-btn" title="Ctrl+E">📤 JSON İndir</button>
+  </div>
+  <button class="gen-btn" id="gen-btn" title="Ctrl+G">▶ XML OLUŞTUR</button>
+</div>
+
+<!-- Main -->
+<div id="main">
+
+  <!-- ── Events Tab ─────────────────────────────────── -->
+  <div class="tab-panel active" id="tab-events">
+    <div id="events-panel">
+
+      <!-- Left: Event List -->
+      <button id="floating-toggle-btn" class="floating-toggle" title="Yan Paneli Gizle">◀</button>
+      <div id="event-list-col">
+        <div id="filters">
+          <div class="search-wrap">
+            <input class="search-input" id="search" placeholder="  Olay ara (isim, ID, açıklama)..." autocomplete="off"/>
+          </div>
+          <div class="cat-filters" id="cat-filters">
+            <button class="cat-btn active" data-cat="Tümü">Tümü</button>
+            {% set cats = [] %}
+            {% for ev in events %}{% if ev.category not in cats %}{% set _ = cats.append(ev.category) %}{% endif %}{% endfor %}
+            {% for cat in cats|sort %}
+            <button class="cat-btn" data-cat="{{ cat }}">{{ cat }}</button>
+            {% endfor %}
+          </div>
+          <div class="bulk-btns">
+            <button class="btn btn-success" id="enable-all" style="font-size:10px;padding:4px 10px">✓ Tümünü Etkinleştir</button>
+            <button class="btn btn-danger" id="disable-all" style="font-size:10px;padding:4px 10px">✗ Tümünü Devre Dışı</button>
+          </div>
+        </div>
+
+        <div id="event-list">
+          {% for ev in events %}
+          <div class="ev-row {% if not ev.configurable %}disabled-row{% endif %}"
+               data-id="{{ ev.id }}" data-cat="{{ ev.category }}"
+               data-name="{{ ev.name|lower }}" data-desc="{{ ev.description|lower }}">
+            {% if ev.configurable %}
+            <button class="toggle on" data-id="{{ ev.id }}" title="Toggle"></button>
+            {% else %}
+            <button class="toggle lock" title="Sysmon tarafından yönetilir">🔒</button>
+            {% endif %}
+            <span class="ev-badge-id">{{ ev.id }}</span>
+            <div class="ev-info">
+              <div class="ev-name">{{ ev.name }}</div>
+              <div class="ev-meta">
+                <span class="badge badge-cat">{{ ev.category }}</span>
+                {% if ev.critical %}<span class="badge badge-crit">KRİTİK</span>{% endif %}
+                <span class="badge-rules" id="rules-badge-{{ ev.id }}" style="display:none"></span>
+              </div>
+            </div>
+            {% if ev.configurable %}
+            <div class="onmatch-mini">
+              <button class="om-btn exc active" data-id="{{ ev.id }}" data-val="exclude">EXC</button>
+              <button class="om-btn inc" data-id="{{ ev.id }}" data-val="include">INC</button>
+            </div>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Resizer -->
+      <div class="resizer" id="event-resizer"></div>
+
+      <!-- Right: Event Detail -->
+      <div id="event-detail-col">
+        <div class="empty-state" id="empty-state">
+          <div class="es-icon">◈</div>
+          <div class="es-txt">BİR OLAY SEÇİN</div>
+          <div class="es-sub">Kural eklemek veya detayları görmek için sol panelden bir olay seçin</div>
+          <div class="es-sub" style="margin-top:8px">
+            <span class="kbd">↑↓</span> gezin &nbsp;
+            <span class="kbd">Ctrl+G</span> XML oluştur &nbsp;
+            <span class="kbd">Ctrl+S</span> indir
+          </div>
+        </div>
+
+        <div id="detail-content" style="display:none">
+          <!-- Event Header -->
+          <div class="panel" id="detail-header-panel">
+            <div class="ev-detail-header">
+              <div>
+                <div style="display:flex;align-items:center;gap:10px">
+                  <span class="ev-detail-id" id="det-id"></span>
+                  <span class="badge badge-cat" id="det-cat"></span>
+                  <span class="badge badge-crit" id="det-crit" style="display:none">KRİTİK</span>
+                </div>
+                <div class="ev-detail-name" id="det-name"></div>
+                <div class="ev-detail-desc" id="det-desc"></div>
+                <div class="fields-wrap">
+                  <div class="fields-lbl">KULLANILABİLİR ALANLAR (tıkla → alan seç):</div>
+                  <div id="det-fields"></div>
+                </div>
+              </div>
+              <div class="detail-controls" id="det-controls">
+                <div class="ctrl-row">
+                  <span class="ctrl-lbl">Durum:</span>
+                  <button class="toggle on" id="det-toggle"></button>
+                </div>
+                <div class="ctrl-row">
+                  <span class="ctrl-lbl">onmatch:</span>
+                  <div class="onmatch-mini">
+                    <button class="om-btn exc active" id="det-om-exc">exclude</button>
+                    <button class="om-btn inc" id="det-om-inc">include</button>
+                  </div>
+                </div>
+                <div class="ctrl-row">
+                  <span class="ctrl-lbl">Kural İlişkisi:</span>
+                  <div class="group-relation-wrap">
+                    <button class="gr-btn active" id="det-gr-or">OR</button>
+                    <button class="gr-btn" id="det-gr-and">AND</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Rule Form -->
+          <div class="panel" id="rule-form-panel">
+            <div class="panel-title">+ YENİ KURAL EKLE</div>
+            <div class="rule-form">
+              <div class="rf-group" style="min-width:150px">
+                <span class="rf-lbl">ALAN</span>
+                <select class="rf-select" id="rf-field">
+                  <option value="">-- Alan Seç --</option>
+                </select>
+              </div>
+              <div class="rf-group" style="min-width:150px">
+                <span class="rf-lbl">KOŞUL</span>
+                <select class="rf-select" id="rf-cond">
+                  {% for c in conditions %}
+                  <option value="{{ c }}">{{ c }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="rf-group" style="flex:1;min-width:180px">
+                <span class="rf-lbl">DEĞER</span>
+                <input class="rf-input" id="rf-val" placeholder="örn: C:\Windows\System32\lsass.exe"/>
+              </div>
+              <button class="btn btn-primary" id="add-rule-btn" style="margin-bottom:1px">+ Ekle</button>
+              <button class="btn btn-ghost" id="cancel-edit-btn" style="margin-bottom:1px;display:none">İptal</button>
+            </div>
+          </div>
+
+          <!-- Rules List -->
+          <div class="panel" id="rules-list-panel" style="display:none">
+            <div class="panel-title" id="rules-list-title">KURALLAR (0)</div>
+            <div class="rule-list" id="rules-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Global Tab ─────────────────────────────────── -->
+  <div class="tab-panel" id="tab-global">
+    <div id="global-panel">
+      <div class="settings-wrap">
+        <div class="panel">
+          <div class="panel-title">🔑 HASH ALGORİTMALARI</div>
+          <div class="hash-chips">
+            {% for h in ['MD5','SHA1','SHA256','IMPHASH','SHA512'] %}
+            <div class="hash-chip {% if h in ['MD5','SHA256','IMPHASH'] %}active{% endif %}" data-hash="{{ h }}">
+              <span>{% if h in ['MD5','SHA256','IMPHASH'] %}◉{% else %}○{% endif %}</span>{{ h }}
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-title">📁 ARŞİV DİZİNİ</div>
+          <input class="txt-input" id="archive-dir" value="Sysmon" placeholder="Sysmon"/>
+          <div style="font-size:10px;color:var(--text5);margin-top:6px">FileDelete olayları için dosyaların arşivleneceği dizin.</div>
+        </div>
+        <div class="panel">
+          <div class="panel-title">🔧 GELİŞMİŞ SEÇENEKLER</div>
+          <div class="setting-row">
+            <button class="toggle off" id="toggle-revocation"></button>
+            <div>
+              <div class="setting-name">CheckRevocation</div>
+              <div class="setting-desc">İmza sertifikası iptal durumunu kontrol eder.</div>
+            </div>
+          </div>
+          <div class="setting-row">
+            <button class="toggle off" id="toggle-dnslookup"></button>
+            <div>
+              <div class="setting-name">DnsLookup</div>
+              <div class="setting-desc">Ağ bağlantıları için DNS lookup yapar.</div>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-title">📊 ÖZET</div>
+          <div class="summary-grid">
+            <div class="summary-card"><div class="summary-key">TOPLAM OLAY</div><div class="summary-val">{{ events|length }}</div></div>
+            <div class="summary-card"><div class="summary-key">AKTİF OLAY</div><div class="summary-val" id="sum-active">—</div></div>
+            <div class="summary-card"><div class="summary-key">DEVRE DIŞI</div><div class="summary-val" id="sum-disabled">—</div></div>
+            <div class="summary-card"><div class="summary-key">TOPLAM KURAL</div><div class="summary-val" id="sum-rules">—</div></div>
+            <div class="summary-card"><div class="summary-key">HASH ALGORİTMASI</div><div class="summary-val" id="sum-hash">—</div></div>
+            <div class="summary-card"><div class="summary-key">CHECK REVOCATION</div><div class="summary-val" id="sum-rev">Hayır</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Presets Tab ─────────────────────────────────── -->
+  <div class="tab-panel" id="tab-presets">
+    <div id="global-panel">
+      <div class="settings-wrap" style="max-width:100%;padding:20px">
+        <div class="panel">
+          <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center">
+            <span>🎯 MITRE ATT&CK PRESET KURALLARI</span>
+            <button class="btn btn-primary" id="open-preset-modal-btn">+ Aktif Konfigürasyonu Preset Olarak Kaydet</button>
+          </div>
+          <div style="font-size:11px;color:var(--text4);margin-bottom:16px;line-height:1.6">
+            Aşağıdaki hazır kural setlerini tıklayarak mevcut konfigürasyonunuza ekleyebilirsiniz.
+            Preset kuralları, var olan kurallarınızı silmez — sadece yeni kurallar ekler.
+          </div>
+          <div class="preset-grid" id="preset-grid">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Logs Tab ──────────────────────────────────── -->
+  <div class="tab-panel" id="tab-logs">
+    <div id="logs-panel">
+      <div class="settings-wrap" style="max-width:100%;padding:20px">
+
+        <!-- Sysmon Status -->
+        <div class="panel" id="sysmon-status-panel">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div class="panel-title" style="margin-bottom:0">📡 SYSMON DURUMU</div>
+              <span id="sysmon-status-badge" class="badge" style="font-size:10px;padding:3px 10px">Kontrol ediliyor...</span>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <div class="rf-group" style="flex-direction:row;align-items:center;gap:6px">
+                <span class="rf-lbl" style="white-space:nowrap">EVENT ID:</span>
+                <select class="rf-select" id="log-event-filter" style="min-width:180px">
+                  <option value="">Tüm Olaylar</option>
+                  {% for ev in events %}
+                  {% if ev.configurable %}
+                  <option value="{{ ev.id }}">{{ ev.id }} — {{ ev.name }}</option>
+                  {% endif %}
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="rf-group" style="flex-direction:row;align-items:center;gap:6px">
+                <span class="rf-lbl" style="white-space:nowrap">ADET:</span>
+                <select class="rf-select" id="log-max-events" style="min-width:80px">
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                  <option value="200" selected>200</option>
+                  <option value="500">500</option>
+                </select>
+              </div>
+              <button class="btn btn-primary" id="fetch-logs-btn">🔄 Logları Çek</button>
+              <button class="btn btn-ghost" id="auto-refresh-btn" title="Otomatik yenileme">⏱ Oto</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Search -->
+        <div style="margin-bottom:0">
+          <input class="search-input" id="log-search" placeholder="🔍  Log içinde ara (process, IP, dosya yolu...)" autocomplete="off" style="margin-bottom:0"/>
+        </div>
+
+        <!-- Log Table -->
+        <div class="panel" id="log-table-panel" style="padding:0;overflow:hidden">
+          <div id="log-loading" style="display:none;text-align:center;padding:40px;color:var(--text4)">
+            <div style="font-size:28px;margin-bottom:12px">⏳</div>
+            <div>Loglar yükleniyor...</div>
+          </div>
+          <div id="log-empty" style="text-align:center;padding:40px;color:var(--text4)">
+            <div style="font-size:28px;margin-bottom:12px">📊</div>
+            <div>Logları görmek için <strong>"Logları Çek"</strong> butonuna tıklayın</div>
+            <div style="font-size:10px;margin-top:8px;color:var(--text5)">Sysmon kurulu ve çalışıyor olmalıdır. Yönetici yetkisi gerekebilir.</div>
+          </div>
+          <div id="log-error" style="display:none;text-align:center;padding:40px;color:var(--red)">
+            <div style="font-size:28px;margin-bottom:12px">⚠️</div>
+            <div id="log-error-msg"></div>
+          </div>
+          <div class="log-table-wrap" id="log-table-wrap" style="display:none;overflow:auto;max-height:calc(100vh - 320px)">
+            <table class="log-table" id="log-table">
+              <thead>
+                <tr>
+                  <th style="width:50px">ID</th>
+                  <th style="width:160px">Zaman</th>
+                  <th style="width:140px">Olay</th>
+                  <th>Detay</th>
+                </tr>
+              </thead>
+              <tbody id="log-tbody"></tbody>
+            </table>
+          </div>
+          <div id="log-count-bar" style="display:none;padding:8px 16px;border-top:1px solid var(--border);font-size:10px;color:var(--text4);display:flex;justify-content:space-between">
+            <span id="log-count-text"></span>
+            <span id="log-filtered-text"></span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Log Detail Modal ── -->
+  <div id="log-modal" class="log-modal" style="display:none">
+    <div class="log-modal-content">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+        <div class="panel-title" style="margin-bottom:0" id="log-modal-title">LOG DETAYI</div>
+        <button class="btn btn-ghost" id="log-modal-close">✕ Kapat</button>
+      </div>
+      <div id="log-modal-body" class="log-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- ── Preset Form Modal ── -->
+  <div id="preset-modal" class="log-modal" style="display:none">
+    <div class="log-modal-content" style="max-width:500px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+        <div class="panel-title" style="margin-bottom:0" id="preset-modal-title">PRESET KAYDET / DÜZENLE</div>
+        <button class="btn btn-ghost" id="preset-modal-close">✕</button>
+      </div>
+      <div class="rule-form" style="flex-direction:column; align-items:stretch">
+        <div class="rf-group">
+          <span class="rf-lbl">PRESET ADI</span>
+          <input class="txt-input" id="preset-name" placeholder="Örn: Ransomware Koruması"/>
+        </div>
+        <div class="rf-group">
+          <span class="rf-lbl">AÇIKLAMA</span>
+          <textarea class="txt-input" id="preset-desc" placeholder="Bu preset ne işe yarar?" style="min-height:60px;resize:vertical"></textarea>
+        </div>
+        <div class="rf-group">
+          <span class="rf-lbl">MITRE ID</span>
+          <input class="txt-input" id="preset-mitre" placeholder="Örn: T1059.001"/>
+        </div>
+        
+        <div id="preset-edit-options" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border)">
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:11px; color:var(--text2)">
+            <input type="checkbox" id="preset-update-rules" style="accent-color:var(--accent)">
+            <span style="user-select:none">Kuralları da şu anki aktif konfigürasyon ile değiştir (üzerine yaz)</span>
+          </label>
+        </div>
+
+        <div style="margin-top:20px; display:flex; justify-content:flex-end; gap:8px">
+          <button class="btn btn-ghost" id="preset-modal-cancel">İptal</button>
+          <button class="btn btn-primary" id="preset-modal-save">Kaydet</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── XML Output Tab ─────────────────────────────── -->
+  <div class="tab-panel" id="tab-output">
+    <div id="output-panel">
+      <div class="output-toolbar">
+        <button class="btn btn-primary" id="regen-btn">↻ Yeniden Oluştur</button>
+        <button class="btn btn-success" id="copy-btn">⎘ Kopyala</button>
+        <button class="btn btn-dl" id="dl-btn" title="Ctrl+S">↓ sysmonconfig.xml İndir</button>
+        <span class="xml-meta" id="xml-meta"></span>
+      </div>
+      <div class="xml-placeholder" id="xml-placeholder">
+        <div class="icon">📄</div>
+        <div class="msg">XML HENÜZ OLUŞTURULMADI</div>
+        <button class="btn btn-accent" id="gen-btn2">▶ XML OLUŞTUR</button>
+      </div>
+      <div class="xml-box" id="xml-box" style="display:none"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<footer id="footer">
+  <span>© 2024 - 2026 Sysmon Config Builder</span>
+  <span class="footer-divider">|</span>
+  <span>by <span class="footer-author">Elektromanya</span></span>
+</footer>
+
+
+<script>
+const EVENTS = {{ events_json | safe }};
+let PRESETS = {{ presets_json | safe }};
+</script>
+<script src="/static/js/app.js"></script>
+</body>
+</html>
