@@ -80,4 +80,4 @@
 *   *Note: To enable live log fetching and service status features, the application must be run with **Administrator** privileges.*
 
 ---
-**Developed by Elektromanya © 2024 - 2026**
+**By Elektromanya © 2024 - 2026**
