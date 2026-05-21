@@ -1,4 +1,4 @@
-# ⚡ Sysmon Config Builder ◈ by Elektromanya
+# ⚡ Sysmon Config Builder ⚡ by Elektromanya ⚡
 
 ![Status](https://img.shields.io/badge/Status-Active-success) ![Backend](https://img.shields.io/badge/Backend-FastAPI-009688) ![Frontend](https://img.shields.io/badge/Frontend-Vanilla_JS-f7df1e) ![License](https://img.shields.io/badge/License-MIT-blue)
 
